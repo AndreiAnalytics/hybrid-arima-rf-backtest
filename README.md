@@ -57,46 +57,45 @@ rebalances.
 
 ## Results
 
-These results come from the cached runs in `cache/`. All returns are out-of-sample.
+These results come from a full run of this code (`RunFullAnalysis(pwd, true, true, true, true, true)`,
+about 2.3 hours on 6 workers) and are stored in `cache/`. All returns are out-of-sample.
 "Return" is the **sum of per-bar returns (not compounded)**, for both the strategy and the
 benchmark. The benchmark is an **equal-weight basket of the same stocks, rebalanced every
 bar**. Sharpe ratios are annualised with the actual bars per year (≈252 daily, ≈52 weekly).
 
 | Universe | Stocks | OOS bars | Net return | Benchmark | Net Sharpe | Benchmark Sharpe |
 |----------|-------:|---------:|-----------:|----------:|-----------:|-----------------:|
-| **S&P 500 daily** | 30 | 15,438 d | +1,324% | +1,124% | 0.87 | 1.03 |
-| FTSE MIB mid-cap daily | 61 | 635 d | +35% | +34% | 0.70 | 0.94 |
-| DAX daily, as cached | 27 | 4,814 d | +400% | +240% | 0.50 | 0.54 |
-| DAX daily, bad days removed¹ | | | +47% | +128% | 0.09 | 0.32 |
-| DAX weekly, as cached | 27 | 906 w | +432% | +265% | 0.62 | 0.69 |
-| DAX weekly, bad days removed¹ | | | +176% | +229% | 0.48 | 0.80 |
-| S&P 500 weekly *(diagnostic)* | 35 | 3,696 w | +1,194% | +1,375% | 0.72 | 0.98 |
+| **S&P 500 daily** | 30 | 15,438 d | +1,319% | +1,124% | 0.87 | 1.03 |
+| FTSE MIB mid-cap daily | 61 | 635 d | +15% | +34% | 0.29 | 0.95 |
+| DAX daily | 27 | 4,814 d | +175% | +179% | 0.36 | 0.43 |
+| DAX weekly | 27 | 906 w | +199% | +228% | 0.47 | 0.61 |
+| S&P 500 weekly *(diagnostic)* | 35 | 3,696 w | +1,255% | +1,375% | 0.81 | 1.06 |
 
-¹ **The cached DAX results are driven by bad price data.** The raw DAX files contain broken
-prints. For example, SAP shows +305% one day and −75% the next on several days in 2001,
-Fresenius Medical Care shows +771% on 2001-03-14, and Henkel is quoted at one third of its
-price on about 20 days in 2003–2006. The 10 best days make up 96% of the DAX daily net
-return and 80% of the DAX weekly one. The "bad days removed" rows simply drop days with
-|strategy return| > 25% or |benchmark return| > 8% from the cached returns. That is a rough
-check, not a re-run. The loader now repairs these prints (`local_bad_ticks`), so a re-run
-will give clean DAX numbers.
+The four production universes combined (1/4 each, S&P 500 weekly excluded) return +427% net
+against +391% for the benchmark, with a Sharpe of 0.79 against 0.89 and a max drawdown of −54%.
+
+**Data cleaning.** The raw DAX files contain broken prints. For example, SAP shows +305% one
+day and −75% the next on several days in 2001, Fresenius Medical Care shows +771% on
+2001-03-14, and Henkel is quoted at one third of its price on about 20 days in 2003–2006.
+The loader repairs these (`local_bad_ticks`: a move of 2× or more that reverts to within 15%
+of the prior price inside 5 bars is treated as a bad print and forward-filled). Before this
+fix the DAX daily run showed +400% net, almost all of it from a handful of bad days.
 
 **Reading the results honestly:**
-- S&P 500 daily is the only universe with a clear return edge (about +200 pp over the
-  benchmark). That edge survives removing extreme days. The FTSE MIB
-  mid-cap edge (+1.5 pp) is negligible.
+- S&P 500 daily is the only universe with a clear return edge (about +195 pp over the
+  benchmark). It is not driven by outliers: the 10 best days make up about 10% of the net
+  return. DAX daily roughly matches its benchmark; DAX weekly and FTSE MIB trail theirs.
 - **On a risk-adjusted basis the strategy does not beat the benchmark in any universe.**
   Net Sharpe is below the equal-weight benchmark's Sharpe everywhere. The extra return of a
   concentrated 5-stock book comes with more risk.
-- Per-stock ICs are small and some stocks have negative IC. Directional accuracy is around
-  50%. Any edge comes from cross-sectional ranking, not from calling direction.
+- Per-stock ICs are small (median +0.004 to +0.022 per universe) and about a third of stocks
+  have negative IC. Directional accuracy is around 50%. Any edge comes from cross-sectional
+  ranking, not from calling direction.
+- Results are sensitive to small model changes on short samples: the fixes in this version
+  (±DI/ADX formula, CV tree depth, bad-print filter) moved FTSE MIB (only 635 days) from
+  +35% to +15%.
 - The universes use today's index members, so there is survivorship bias. Dividends are
   ignored.
-- **Reproducibility:** the cached results come from the code *before* four changes: weekly
-  Sharpe annualisation (corrected in the table from the cached returns), the bad-tick
-  filter, the ±DI/ADX directional-movement formula, and the CV models' `MaxNumSplits` now
-  matching the final model. The last three change the model inputs. Run
-  `RunFullAnalysis(pwd, true, true, true, true, true)` to get results that match this code.
 
 ## Usage
 
